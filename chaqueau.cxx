@@ -211,19 +211,19 @@ const std::array<FunctionData, 9> aFunctionData = { {
         "moveNum",
         {
             u"MOVENUM",
-            u"Returns the move number for the next move in the given FEN.",
+            u"Returns the current move number in the given FEN.",
             u"fen",
             u"The state of the board in FEN notation",
         },
         {
             u"MOVNUMERO",
-            u"Liveras la numeron de la sekva movo por la donita FEN.",
+            u"Liveras la numeron de la aktuala movo por la donita FEN.",
             u"fen",
             u"La stato de la ludo en formato FEN",
         },
         {
             u"N.COUP",
-            u"Renvoie le numéro por le prochain coup dans le FEN donné.",
+            u"Renvoie le numéro por coup actuel dans le FEN donné.",
             u"fen",
             u"L’état du jeu en format FEN",
         },
