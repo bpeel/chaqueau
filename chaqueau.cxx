@@ -151,7 +151,7 @@ const std::array<FunctionData, 9> aFunctionData = { {
         },
         {
             u"EBLAJMOVOJ",
-            u"Liveras matricon de eblaj moves por la donita FEN.",
+            u"Liveras matricon de eblaj movoj por la donita FEN.",
             u"fen",
             u"La stato de la ludo en formato FEN",
         },
