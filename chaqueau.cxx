@@ -111,7 +111,7 @@ const std::array<FunctionData, 9> aFunctionData = { {
         },
         {
             u"MONTRERTABLIER",
-            u"Renvoie une matrice 9×9 qui peut être utilisé pour montrer l’échiquier.",
+            u"Renvoie une matrice 9×9 qui peut être utilisée pour montrer l’échiquier.",
             u"fen|pointdevue",
             u"L’état du jeu en format FEN|"
             "Soit \"w\" soit \"b\" pour configurer l’orientation du tablier",
