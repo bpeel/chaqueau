@@ -323,7 +323,14 @@ css::uno::Sequence<css::uno::Sequence<OUString>>
         aResult[y].realloc(N_FILES + 1);
 
         for (int x = 0; x < N_FILES + 1; ++x)
-            aResult[y][x] = OUString(aBoard[y * (N_FILES + 1) + x]) + OUString(u'\xfe0e');
+        {
+            sal_Unicode ch = aBoard[y * (N_FILES + 1) + x];
+
+            if (ch >= 128)
+                aResult[y][x] = OUString(ch) + OUString(u'\xfe0e');
+            else
+                aResult[y][x] = OUString(ch);
+        }
     }
 
     return aResult;
