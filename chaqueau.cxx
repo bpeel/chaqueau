@@ -60,7 +60,7 @@ const std::array<FunctionData, 9> aFunctionData = { {
             u"",
         },
         {
-            u"DÉBUTJEU",
+            u"DEBUTJEU",
             u"Renvoie le FEN du début d’une partie normale d’échecs.",
             u"",
             u"",
@@ -134,7 +134,7 @@ const std::array<FunctionData, 9> aFunctionData = { {
             u"La stato de la ludo en formato FEN",
         },
         {
-            u"ÉTATPARTIE",
+            u"ETATPARTIE",
             u"Renvoie \"checkmate\" s’il y a échec et mat, \"stalemate\" s’il y a pat "
             "ou une chaine vide dans les autres cas.",
             u"fen",
@@ -177,7 +177,7 @@ const std::array<FunctionData, 9> aFunctionData = { {
             u"La stato de la ludo en formato FEN",
         },
         {
-            u"ENÉCHEC",
+            u"ENECHEC",
             u"Renvoie une valeur booléenne indiquant si le prochain joueur est un échec pour "
             "le FEN donné.",
             u"fen",
