@@ -33,7 +33,11 @@ DATA_FILES = \
            pkg-description.txt \
            COPYING
 
-CHAQUEAU_LIB = chaqueau/target/release/libchaqueau.a
+ifeq "$(OS)" "WIN"
+CHAQUEAU_LIB = chaqueau-lib/target/release/chaqueau.lib
+else
+CHAQUEAU_LIB = chaqueau-lib/target/release/libchaqueau.a
+endif
 
 # Targets
 .PHONY: ALL
@@ -66,12 +70,14 @@ $(OUT_COMP_SLO)/chaqueau.$(OBJ_EXT) : chaqueau.h chaqueau.hxx
 $(OUT_COMP_SLO)/exports.$(OBJ_EXT) : chaqueau.hxx
 
 ifeq "$(OS)" "WIN"
-$(SHAREDLIB_OUT)/%.$(SHAREDLIB_EXT) : $(SLOFILES)
+$(SHAREDLIB_OUT)/%.$(SHAREDLIB_EXT) : $(SLOFILES) $(CHAQUEAU_LIB)
 	-$(MKDIR) $(subst /,$(PS),$(@D))
 	-$(MKDIR) $(subst /,$(PS),$(OUT_COMP_GEN))
 	$(LINK) $(COMP_LINK_FLAGS) /OUT:$@ \
 	/MAP:$(OUT_COMP_GEN)/$(subst $(SHAREDLIB_EXT),map,$(@F)) $(SLOFILES) \
-	$(CPPUHELPERLIB) $(CPPULIB) $(SALLIB) msvcprt.lib $(LIBO_SDK_LDFLAGS_STDLIBS)
+	$(CPPUHELPERLIB) $(CPPULIB) $(SALLIB) msvcprt.lib $(CHAQUEAU_LIB) \
+	synchronization.lib Ws2_32.lib ntdll.lib userenv.lib \
+	$(LIBO_SDK_LDFLAGS_STDLIBS)
 	$(LINK_MANIFEST)
 else
 $(SHAREDLIB_OUT)/%.$(SHAREDLIB_EXT) : $(SLOFILES) $(CHAQUEAU_LIB)
@@ -147,10 +153,10 @@ clean :
 	-$(DEL) $(subst \\,\,$(subst /,$(PS),$(COMP_RDB)))
 	-$(DEL) chaqueau.h
 
-chaqueau.h : chaqueau/src/lib.rs cbindgen.toml
-	cd chaqueau && \
+chaqueau.h : chaqueau-lib/src/lib.rs cbindgen.toml
+	cd chaqueau-lib && \
 	cbindgen --config ../cbindgen.toml \
 	--crate chaqueau --output ../chaqueau.h
 
-$(CHAQUEAU_LIB) : chaqueau/src/lib.rs chaqueau/Cargo.toml
-	cargo build --release --manifest-path chaqueau/Cargo.toml
+$(CHAQUEAU_LIB) : chaqueau-lib/src/lib.rs chaqueau-lib/Cargo.toml
+	cargo build --release --manifest-path chaqueau-lib/Cargo.toml
