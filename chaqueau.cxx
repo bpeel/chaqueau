@@ -44,7 +44,7 @@ struct FunctionData
     FunctionTranslation english, esperanto, french;
 };
 
-const std::array<FunctionData, 9> aFunctionData = { {
+const std::array<FunctionData, 10> aFunctionData = { {
     {
         "gameStart",
         {
@@ -160,6 +160,33 @@ const std::array<FunctionData, 9> aFunctionData = { {
             u"Renvoie une matrice de coups possibles pour le FEN donné.",
             u"fen",
             u"L’état du jeu en format FEN",
+        },
+    },
+    {
+        "normalizePly",
+        {
+            u"NORMALIZEPLY",
+            u"Takes a FEN description and an algebraic move and returns the same move description "
+            "but normalized.",
+            u"fen|ply",
+            u"The state of the board in FEN notation|"
+            "The ply to normalize in algebraic notation (eg, Nxa3)",
+        },
+        {
+            u"NORMALIGIMOVON",
+            u"Akceptas ludstaton en la formato FEN kaj algebran movon kaj liveras la saman movon "
+            "en normaligita algebra formato.",
+            u"fen|movo",
+            u"La stato de la ludo en formato FEN|"
+            "La normaligota movo en algebra formato (ekz. Nxa3)",
+        },
+        {
+            u"NORMALISERCOUP",
+            u"Prend une description FEN du jeu et un coup en format algébrique et renvoie "
+            "le même coup en format normalisé.",
+            u"fen|coup",
+            u"L’état du jeu en format FEN|"
+            "La coup à normaliser en format algébrique (ex: Nxa3)",
         },
     },
     {
@@ -393,6 +420,30 @@ css::uno::Sequence<css::uno::Sequence<OUString>>
     css::uno::Sequence<css::uno::Sequence<OUString>> aMatrix(1);
     aMatrix[0] = aVector;
     return aMatrix;
+}
+
+OUString SAL_CALL ChaqueauAddIn::normalizePly(const OUString& sFen, const OUString& sPly)
+{
+    OUString sResult;
+    sal_uInt16* pResult;
+    uintptr_t nResultLen;
+
+    switch (chaqueau_normalize_ply(sFen.getStr(), sFen.getLength(), sPly.getStr(), sPly.getLength(),
+                                   &pResult, &nResultLen))
+    {
+        case ChaqueauResult::OK:
+            sResult = OUString(pResult, nResultLen);
+            chaqueau_free_string(pResult, nResultLen);
+            break;
+        case ChaqueauResult::INVALID_FEN:
+            throw css::lang::IllegalArgumentException(OUString("Invalid FEN"),
+                                                      static_cast<XWeak*>(this), 1);
+        case ChaqueauResult::INVALID_PLY:
+            throw css::lang::IllegalArgumentException(OUString("Invalid algebraic notation"),
+                                                      static_cast<XWeak*>(this), 2);
+    }
+
+    return sResult;
 }
 
 sal_Int32 SAL_CALL ChaqueauAddIn::inCheck(const rtl::OUString& sFen)

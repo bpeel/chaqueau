@@ -1980,6 +1980,35 @@ pub extern "C" fn chaqueau_display_board(
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn chaqueau_normalize_ply(
+    fen: *const u16,
+    fen_len: usize,
+    ply: *const u16,
+    ply_len: usize,
+    ply_result: *mut *mut u16,
+    ply_result_len: *mut usize,
+) -> ChaqueauResult {
+    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
+    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
+
+    let Ok(state) = GameState::from_fen(&fen) else {
+        return ChaqueauResult::INVALID_FEN;
+    };
+
+    let Ok(ply) = Ply::from_algebraic(&state, &ply) else {
+        return ChaqueauResult::INVALID_PLY;
+    };
+
+    let normalized_ply = StatePly::new(&state, ply).to_string();
+
+    unsafe {
+        string_to_utf16_pointer(&normalized_ply, ply_result, ply_result_len);
+    }
+
+    ChaqueauResult::OK
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn chaqueau_in_check(
     fen: *const u16,
     fen_len: usize,
