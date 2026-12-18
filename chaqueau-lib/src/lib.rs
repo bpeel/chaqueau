@@ -66,12 +66,12 @@ impl Piece {
 
     pub fn from_char(ch: char) -> Option<Piece> {
         match ch {
-            'P' => Some(Piece::Pawn),
-            'N' => Some(Piece::Knight),
-            'B' => Some(Piece::Bishop),
-            'R' => Some(Piece::Rook),
-            'Q' => Some(Piece::Queen),
-            'K' => Some(Piece::King),
+            'P' | '♙' | '♟' => Some(Piece::Pawn),
+            'N' | '♘' | '♞' => Some(Piece::Knight),
+            'B' | '♗' | '♝' => Some(Piece::Bishop),
+            'R' | '♖' | '♜' => Some(Piece::Rook),
+            'Q' | '♕' | '♛' => Some(Piece::Queen),
+            'K' | '♔' | '♚' => Some(Piece::King),
             _ => None,
         }
     }
@@ -1446,6 +1446,7 @@ impl Ply {
     fn from_positional_algebraic(state: &GameState, notation: &str) -> Result<Ply, AlgebraicError> {
         enum ParseState {
             MaybePiece,
+            MaybeVariantSelector,
             SourceFile,
             SourceRank,
             MaybeCapture,
@@ -1472,8 +1473,16 @@ impl Ply {
         while let Some(&ch) = iter.peek() {
             match parse_state {
                 ParseState::MaybePiece => {
-                    if let Some(char_piece) = Piece::from_char(ch) {
+                    parse_state = if let Some(char_piece) = Piece::from_char(ch) {
                         piece = char_piece;
+                        iter.next();
+                        ParseState::MaybeVariantSelector
+                    } else {
+                        ParseState::SourceFile
+                    }
+                }
+                ParseState::MaybeVariantSelector => {
+                    if ch == '\u{fe0e}' || ch == '\u{fe0f}' {
                         iter.next();
                     }
                     parse_state = ParseState::SourceFile;
@@ -3805,6 +3814,32 @@ mod test {
                 .to_string(),
             "invalid move"
         );
+    }
+
+    #[test]
+    fn test_symbol_algebraic() {
+        let state = GameState::from_fen("7k/8/8/8/8/8/PNBRQK2/8 w - - 0 0").unwrap();
+
+        algebraic_roundtrip(&state, "♙a3", "a3");
+        algebraic_roundtrip(&state, "♘a4", "Na4");
+        algebraic_roundtrip(&state, "♗b3", "Bb3");
+        algebraic_roundtrip(&state, "♖d4", "Rd4");
+        algebraic_roundtrip(&state, "♕e4", "Qe4");
+        algebraic_roundtrip(&state, "♔f3", "Kf3");
+
+        let state = GameState::from_fen("8/pnbrqk2/8/8/8/8/8/7K b - - 0 0").unwrap();
+
+        algebraic_roundtrip(&state, "♟a6", "a6");
+        algebraic_roundtrip(&state, "♞a5", "Na5");
+        algebraic_roundtrip(&state, "♝b6", "Bb6");
+        algebraic_roundtrip(&state, "♜d5", "Rd5");
+        algebraic_roundtrip(&state, "♛e5", "Qe5");
+        algebraic_roundtrip(&state, "♚f6", "Kf6");
+
+        // Text variant selector
+        algebraic_roundtrip(&state, "♚\u{fe0e}f6", "Kf6");
+        // Emoji variant selector
+        algebraic_roundtrip(&state, "♚\u{fe0f}f6", "Kf6");
     }
 
     #[test]
