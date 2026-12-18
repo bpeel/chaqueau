@@ -62,6 +62,10 @@ Returns a matrix with one row and a variable number of columns containing the li
 
 Given a game state in FEN format and a move in algebraic format, returns the same move in a normalised algebraic format. For example it might remove redundant rank and files for the starting position of the piece, add an “x” if the piece is taking another one, or add a “+” if the move puts the other player in check.
 
+### SYMBOLPLY(fen, ply)
+
+Performs the same operation as the NORMALIZEPLY function but uses Unicode symbols for the pieces instead of ASCII letters.
+
 ### INCHECK(fen)
 
 Returns a boolean value indicating whether the next player is in check.
@@ -90,6 +94,7 @@ If the user interface of your LibreOffice is configured to display in French or 
 |GAMESTATE|LUDSTATO|ETATPARTIE|
 |POSSIBLEMOVES|EBLAJMOVOJ|COUPSPOSSIBLES|
 |NORMALIZEPLY|NORMALIGIMOVON|NORMALISERCOUP|
+|SYMBOLPLY|SIMBOLMOVO|COUPSYMBOLE|
 |INCHECK|ESTASŜAKO|ENECHEC|
 |NEXTPLAYER|SEKVALUDANTO|PROCHAINJOUEUR|
 |MOVENUM|MOVNUMERO|N.COUP|

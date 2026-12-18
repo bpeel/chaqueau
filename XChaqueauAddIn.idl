@@ -24,6 +24,7 @@ interface XChaqueauAddIn  : com::sun::star::uno::XInterface
         string gameState([in] string fen);
         sequence<sequence<string> > possibleMoves([in] string fen);
         string normalizePly([in] string fen, [in] string ply);
+        string symbolPly([in] string fen, [in] string ply);
         long inCheck([in] string fen);
         string nextPlayer([in] string fen);
         long moveNum([in] string fen);

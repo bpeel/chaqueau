@@ -58,6 +58,7 @@ public:
         SAL_CALL possibleMoves(const rtl::OUString& sFen) override;
     rtl::OUString SAL_CALL normalizePly(const rtl::OUString& sFen,
                                         const rtl::OUString& sPly) override;
+    rtl::OUString SAL_CALL symbolPly(const rtl::OUString& sFen, const rtl::OUString& sPly) override;
     sal_Int32 SAL_CALL inCheck(const rtl::OUString& sFen) override;
     rtl::OUString SAL_CALL nextPlayer(const rtl::OUString& sFen) override;
     sal_Int32 SAL_CALL moveNum(const rtl::OUString& sFen) override;

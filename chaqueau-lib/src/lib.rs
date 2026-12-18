@@ -1226,11 +1226,28 @@ fn write_normal_ply(
     start_pos: Position,
     end_pos: Position,
     state: &GameState,
+    use_symbols: bool,
 ) -> fmt::Result {
     let Some(player_piece) = state.lookup(start_pos) else {
         // No piece on the start position, this shouldn’t happen
         return write!(f, "?");
     };
+
+    if player_piece.piece != Piece::Pawn {
+        if use_symbols {
+            write!(
+                f,
+                "{}\u{fe0e}",
+                PlayerPiece {
+                    player: Player::White,
+                    piece: player_piece.piece
+                }
+                .symbol()
+            )?;
+        } else {
+            write!(f, "{}", player_piece.piece.to_char())?;
+        }
+    }
 
     match player_piece.piece {
         Piece::Pawn => {
@@ -1239,7 +1256,6 @@ fn write_normal_ply(
             }
         }
         Piece::Knight => {
-            write!(f, "{}", Piece::Knight.to_char())?;
             maybe_write_start_pos(
                 f,
                 state,
@@ -1250,7 +1266,6 @@ fn write_normal_ply(
             )?;
         }
         Piece::Bishop => {
-            write!(f, "{}", Piece::Bishop.to_char())?;
             maybe_write_start_pos(
                 f,
                 state,
@@ -1261,7 +1276,6 @@ fn write_normal_ply(
             )?;
         }
         Piece::Rook => {
-            write!(f, "{}", Piece::Rook.to_char())?;
             maybe_write_start_pos(
                 f,
                 state,
@@ -1272,7 +1286,6 @@ fn write_normal_ply(
             )?;
         }
         Piece::Queen => {
-            write!(f, "{}", Piece::Queen.to_char())?;
             maybe_write_start_pos(
                 f,
                 state,
@@ -1283,7 +1296,7 @@ fn write_normal_ply(
                     .chain(RankFilePositions::new(state, end_pos)),
             )?;
         }
-        Piece::King => write!(f, "{}", Piece::King.to_char())?,
+        Piece::King => (),
     }
 
     if player_piece.piece != Piece::Pawn && state.lookup(end_pos).is_some() {
@@ -1329,11 +1342,18 @@ fn parse_rank(ch: char) -> Option<u8> {
 }
 
 impl Ply {
-    pub fn fmt(&self, f: &mut fmt::Formatter<'_>, state: &GameState) -> fmt::Result {
+    pub fn fmt(
+        &self,
+        f: &mut fmt::Formatter<'_>,
+        state: &GameState,
+        use_symbols: bool,
+    ) -> fmt::Result {
         match self {
-            &Ply::Normal(start_pos, end_pos) => write_normal_ply(f, start_pos, end_pos, state)?,
+            &Ply::Normal(start_pos, end_pos) => {
+                write_normal_ply(f, start_pos, end_pos, state, use_symbols)?;
+            }
             &Ply::Promotion(start_pos, end_pos, new_piece) => {
-                write_normal_ply(f, start_pos, end_pos, state)?;
+                write_normal_ply(f, start_pos, end_pos, state, use_symbols)?;
                 write!(f, "={}", new_piece.to_char())?
             }
             Ply::KingSideCastle => write!(f, "O-O")?,
@@ -1653,7 +1673,24 @@ impl<'a> StatePly<'a> {
 
 impl<'a> fmt::Display for StatePly<'a> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.ply.fmt(f, self.state)
+        self.ply.fmt(f, self.state, false)
+    }
+}
+
+struct SymbolPly<'a> {
+    state: &'a GameState,
+    ply: Ply,
+}
+
+impl<'a> SymbolPly<'a> {
+    fn new(state: &'a GameState, ply: Ply) -> SymbolPly<'a> {
+        SymbolPly { state, ply }
+    }
+}
+
+impl<'a> fmt::Display for SymbolPly<'a> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.ply.fmt(f, self.state, true)
     }
 }
 
@@ -2009,6 +2046,35 @@ pub extern "C" fn chaqueau_normalize_ply(
     };
 
     let normalized_ply = StatePly::new(&state, ply).to_string();
+
+    unsafe {
+        string_to_utf16_pointer(&normalized_ply, ply_result, ply_result_len);
+    }
+
+    ChaqueauResult::OK
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn chaqueau_symbol_ply(
+    fen: *const u16,
+    fen_len: usize,
+    ply: *const u16,
+    ply_len: usize,
+    ply_result: *mut *mut u16,
+    ply_result_len: *mut usize,
+) -> ChaqueauResult {
+    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
+    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
+
+    let Ok(state) = GameState::from_fen(&fen) else {
+        return ChaqueauResult::INVALID_FEN;
+    };
+
+    let Ok(ply) = Ply::from_algebraic(&state, &ply) else {
+        return ChaqueauResult::INVALID_PLY;
+    };
+
+    let normalized_ply = SymbolPly::new(&state, ply).to_string();
 
     unsafe {
         string_to_utf16_pointer(&normalized_ply, ply_result, ply_result_len);
@@ -3608,6 +3674,18 @@ mod test {
         assert_eq!(actual, expected);
     }
 
+    fn symbolic_algebraic_roundtrip(state: &GameState, source: &str, expected: &str) {
+        let symbol_ply = SymbolPly::new(state, Ply::from_algebraic(&state, source).unwrap());
+
+        let actual = symbol_ply.to_string();
+
+        if actual != expected {
+            eprintln!("symbolic_algebraic_roundtrip failed for {}", source);
+        }
+
+        assert_eq!(actual, expected);
+    }
+
     #[test]
     fn test_normal_algebraic() {
         let state = GameState::default();
@@ -3840,6 +3918,13 @@ mod test {
         algebraic_roundtrip(&state, "♚\u{fe0e}f6", "Kf6");
         // Emoji variant selector
         algebraic_roundtrip(&state, "♚\u{fe0f}f6", "Kf6");
+
+        symbolic_algebraic_roundtrip(&state, "a6", "a6");
+        symbolic_algebraic_roundtrip(&state, "Na5", "♘\u{fe0e}a5");
+        symbolic_algebraic_roundtrip(&state, "Bb6", "♗\u{fe0e}b6");
+        symbolic_algebraic_roundtrip(&state, "Rd5", "♖\u{fe0e}d5");
+        symbolic_algebraic_roundtrip(&state, "Qe5", "♕\u{fe0e}e5");
+        symbolic_algebraic_roundtrip(&state, "Kf6", "♔\u{fe0e}f6");
     }
 
     #[test]
