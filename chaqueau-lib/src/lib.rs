@@ -152,19 +152,9 @@ impl Position {
     pub fn rank_to_char(&self) -> char {
         char::from_u32((N_RANKS - 1 - self.rank) as u32 + '1' as u32).unwrap()
     }
-}
 
-impl fmt::Display for Position {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}{}", self.file_to_char(), self.rank_to_char())
-    }
-}
-
-impl std::str::FromStr for Position {
-    type Err = ();
-
-    fn from_str(s: &str) -> Result<Position, ()> {
-        let mut chars = s.chars();
+    pub fn from_iter<I: IntoIterator<Item = char>>(chars: I) -> Result<Position, ()> {
+        let mut chars = chars.into_iter();
 
         let file = match chars.next() {
             Some(ch) if ch >= 'a' && (ch as u32) < 'a' as u32 + N_FILES as u32 => ch as u8 - b'a',
@@ -183,6 +173,20 @@ impl std::str::FromStr for Position {
         } else {
             Ok(Position { file, rank })
         }
+    }
+}
+
+impl fmt::Display for Position {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}{}", self.file_to_char(), self.rank_to_char())
+    }
+}
+
+impl std::str::FromStr for Position {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Position, ()> {
+        Position::from_iter(s.chars())
     }
 }
 
