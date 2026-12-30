@@ -1717,6 +1717,7 @@ impl Ply {
         }
     }
 
+    #[cfg(test)]
     pub fn from_algebraic(state: &GameState, notation: &str) -> Result<Ply, AlgebraicError> {
         Ply::from_algebraic_iter(state, notation.chars())
     }
@@ -1979,8 +1980,17 @@ unsafe fn game_state_from_utf16_pointer(s: *const u16, len: usize) -> Result<Gam
     )
 }
 
-unsafe fn string_from_utf16_pointer(s: *const u16, len: usize) -> String {
-    String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(s, len) })
+unsafe fn ply_from_utf16_pointer(
+    state: &GameState,
+    s: *const u16,
+    len: usize,
+) -> Result<Ply, AlgebraicError> {
+    let ply_slice = unsafe { std::slice::from_raw_parts(s, len) };
+    Ply::from_algebraic_iter(
+        state,
+        char::decode_utf16(ply_slice.iter().cloned())
+            .map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER)),
+    )
 }
 
 unsafe fn string_to_utf16_pointer(s: &str, s_out: *mut *mut u16, len_out: *mut usize) {
@@ -2024,9 +2034,9 @@ pub extern "C" fn chaqueau_apply_ply(
         return ChaqueauResult::INVALID_FEN;
     };
 
-    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
+    let result = unsafe { ply_from_utf16_pointer(&state, ply, ply_len) };
 
-    let Ok(ply) = Ply::from_algebraic(&state, &ply) else {
+    let Ok(ply) = result else {
         return ChaqueauResult::INVALID_PLY;
     };
 
@@ -2151,9 +2161,9 @@ pub extern "C" fn chaqueau_normalize_ply(
         return ChaqueauResult::INVALID_FEN;
     };
 
-    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
+    let result = unsafe { ply_from_utf16_pointer(&state, ply, ply_len) };
 
-    let Ok(ply) = Ply::from_algebraic(&state, &ply) else {
+    let Ok(ply) = result else {
         return ChaqueauResult::INVALID_PLY;
     };
 
@@ -2181,9 +2191,9 @@ pub extern "C" fn chaqueau_symbol_ply(
         return ChaqueauResult::INVALID_FEN;
     };
 
-    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
+    let result = unsafe { ply_from_utf16_pointer(&state, ply, ply_len) };
 
-    let Ok(ply) = Ply::from_algebraic(&state, &ply) else {
+    let Ok(ply) = result else {
         return ChaqueauResult::INVALID_PLY;
     };
 
