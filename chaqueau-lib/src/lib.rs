@@ -281,11 +281,11 @@ fn check_rank_end(position: Position) -> Result<(), FenError> {
     }
 }
 
-fn parse_board(fen_board: &str) -> Result<Board, FenError> {
+fn parse_board<I: IntoIterator<Item = char>>(fen_board: I) -> Result<Board, FenError> {
     let mut position = Position { file: 0, rank: 0 };
     let mut board: Board = [None; (N_FILES * N_RANKS) as usize];
 
-    for ch in fen_board.chars() {
+    for ch in fen_board {
         if ch.is_ascii_alphabetic() {
             let piece = parse_piece(ch)?;
 
@@ -317,7 +317,10 @@ fn parse_board(fen_board: &str) -> Result<Board, FenError> {
     }
 }
 
-fn parse_castling_state(fen: &str) -> Result<[CastlingState; 2], FenError> {
+fn parse_castling_state<I>(fen: I) -> Result<[CastlingState; 2], FenError>
+where
+    I: IntoIterator<Item = char>,
+{
     let mut state = [
         CastlingState {
             king_side: false,
@@ -329,11 +332,18 @@ fn parse_castling_state(fen: &str) -> Result<[CastlingState; 2], FenError> {
         },
     ];
 
-    if fen == "-" {
-        return Ok(state);
+    let mut fen = fen.into_iter().peekable();
+
+    if fen.peek() == Some(&'-') {
+        fen.next();
+        if fen.next().is_some() {
+            return Err(FenError::InvalidCastlingCharacter);
+        } else {
+            return Ok(state);
+        }
     }
 
-    for ch in fen.chars() {
+    for ch in fen {
         match ch {
             'K' => state[Player::White as usize].king_side = true,
             'Q' => state[Player::White as usize].queen_side = true,
@@ -346,19 +356,71 @@ fn parse_castling_state(fen: &str) -> Result<[CastlingState; 2], FenError> {
     Ok(state)
 }
 
-fn parse_en_passant_file(fen: &str) -> Result<Option<u8>, FenError> {
-    if fen == "-" {
-        return Ok(None);
+fn parse_en_passant_file<I>(fen: I) -> Result<Option<u8>, FenError>
+where
+    I: IntoIterator<Item = char>,
+{
+    let mut fen = fen.into_iter().peekable();
+
+    if fen.peek() == Some(&'-') {
+        fen.next();
+        if fen.next().is_some() {
+            return Err(FenError::InvalidEnPassantPosition);
+        } else {
+            return Ok(None);
+        }
     }
 
-    match fen.parse::<Position>() {
+    match Position::from_iter(fen) {
         Ok(position) => Ok(Some(position.file)),
         Err(_) => Err(FenError::InvalidEnPassantPosition),
     }
 }
 
+fn parse_u16<I: IntoIterator<Item = char>>(chars: I) -> Option<u16> {
+    let mut had_char = false;
+    let mut result = 0u16;
+
+    for ch in chars {
+        if ('0'..='9').contains(&ch) {
+            result = result
+                .checked_mul(10)?
+                .checked_add((ch as u8 - b'0') as u16)?;
+            had_char = true;
+        } else {
+            return None;
+        }
+    }
+
+    if had_char { Some(result) } else { None }
+}
+
+struct PartIterator<I> {
+    iter: I,
+}
+
+impl<I: Iterator<Item = char>> Iterator for PartIterator<I> {
+    type Item = char;
+
+    fn next(&mut self) -> Option<char> {
+        match self.iter.next() {
+            Some(' ') => None,
+            other => other,
+        }
+    }
+}
+
+impl<I> PartIterator<I> {
+    pub fn new(iter: I) -> PartIterator<I> {
+        PartIterator { iter }
+    }
+}
+
 impl GameState {
-    pub fn from_fen(fen: &str) -> Result<GameState, FenError> {
+    pub fn from_fen_iter<I>(fen: I) -> Result<GameState, FenError>
+    where
+        I: IntoIterator<Item = char>,
+    {
         let mut board: Option<Board> = None;
         let mut next_player: Option<Player> = None;
         let mut castling_state: Option<[CastlingState; 2]> = None;
@@ -366,31 +428,46 @@ impl GameState {
         let mut half_moves: Option<u16> = None;
         let mut full_moves: Option<u16> = None;
 
-        for part in fen.split_whitespace() {
+        let mut chars = fen.into_iter().peekable();
+
+        while chars.peek().is_some() {
+            // Skip whitespace
+            while let Some(ch) = chars.peek() {
+                if !ch.is_whitespace() {
+                    break;
+                }
+                chars.next();
+            }
+
             if board.is_none() {
-                board = Some(parse_board(part)?);
+                board = Some(parse_board(PartIterator::new(&mut chars))?);
             } else if next_player.is_none() {
-                next_player = Some(if part == "w" {
-                    Player::White
-                } else if part == "b" {
-                    Player::Black
-                } else {
+                next_player = Some(match chars.next() {
+                    Some('w') => Player::White,
+                    Some('b') => Player::Black,
+                    _ => return Err(FenError::InvalidPlayer),
+                });
+                if let Some(ch) = chars.next()
+                    && !ch.is_whitespace()
+                {
                     return Err(FenError::InvalidPlayer);
-                })
+                }
             } else if castling_state.is_none() {
-                castling_state = Some(parse_castling_state(part)?);
+                castling_state = Some(parse_castling_state(PartIterator::new(&mut chars))?);
             } else if en_passant_file.is_none() {
-                en_passant_file = Some(parse_en_passant_file(part)?);
+                en_passant_file = Some(parse_en_passant_file(PartIterator::new(&mut chars))?);
             } else if half_moves.is_none() {
-                match part.parse::<u16>() {
-                    Err(_) => return Err(FenError::InvalidHalfMoves),
-                    Ok(m) => half_moves = Some(m),
+                match parse_u16(PartIterator::new(&mut chars)) {
+                    None => return Err(FenError::InvalidHalfMoves),
+                    Some(m) => half_moves = Some(m),
                 }
             } else if full_moves.is_none() {
-                match part.parse::<u16>() {
-                    Err(_) => return Err(FenError::InvalidFullMoves),
-                    Ok(m) => full_moves = Some(m),
+                match parse_u16(PartIterator::new(&mut chars)) {
+                    None => return Err(FenError::InvalidFullMoves),
+                    Some(m) => full_moves = Some(m),
                 }
+            } else if chars.next().is_none() {
+                break;
             } else {
                 return Err(FenError::ExtraData);
             }
@@ -408,6 +485,10 @@ impl GameState {
         } else {
             Err(FenError::MissingData)
         }
+    }
+
+    pub fn from_fen(fen: &str) -> Result<GameState, FenError> {
+        GameState::from_fen_iter(fen.chars())
     }
 
     fn write_board(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
