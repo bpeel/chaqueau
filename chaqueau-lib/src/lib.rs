@@ -1993,29 +1993,27 @@ unsafe fn ply_from_utf16_pointer(
     )
 }
 
-unsafe fn string_to_utf16_pointer(s: &str, s_out: *mut *mut u16, len_out: *mut usize) {
-    let utf16 = s.encode_utf16().collect::<Vec<u16>>();
-
+unsafe fn string_to_utf8_pointer(s: String, s_out: *mut *mut u8, len_out: *mut usize) {
     unsafe {
-        *len_out = utf16.len();
-        let raw = Box::into_raw(utf16.into_boxed_slice());
+        *len_out = s.len();
+        let raw = Box::into_raw(s.into_bytes().into_boxed_slice());
         *s_out = (*raw).as_mut_ptr();
     }
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn chaqueau_free_string(s: *mut u16, len: usize) {
+pub extern "C" fn chaqueau_free_string(s: *mut u8, len: usize) {
     unsafe {
         let _ = Box::from_raw(std::slice::from_raw_parts_mut(s, len));
     }
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn chaqueau_game_start(fen_result: *mut *mut u16, fen_result_len: *mut usize) {
+pub extern "C" fn chaqueau_game_start(fen_result: *mut *mut u8, fen_result_len: *mut usize) {
     let state = GameState::default();
 
     unsafe {
-        string_to_utf16_pointer(&state.to_string(), fen_result, fen_result_len);
+        string_to_utf8_pointer(state.to_string(), fen_result, fen_result_len);
     }
 }
 
@@ -2025,7 +2023,7 @@ pub extern "C" fn chaqueau_apply_ply(
     fen_len: usize,
     ply: *const u16,
     ply_len: usize,
-    fen_result: *mut *mut u16,
+    fen_result: *mut *mut u8,
     fen_result_len: *mut usize,
 ) -> ChaqueauResult {
     let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
@@ -2043,7 +2041,7 @@ pub extern "C" fn chaqueau_apply_ply(
     state.apply_ply(ply);
 
     unsafe {
-        string_to_utf16_pointer(&state.to_string(), fen_result, fen_result_len);
+        string_to_utf8_pointer(state.to_string(), fen_result, fen_result_len);
     }
 
     ChaqueauResult::OK
@@ -2054,7 +2052,7 @@ pub extern "C" fn chaqueau_possible_moves(
     fen: *const u16,
     fen_len: usize,
     n_moves_out: *mut usize,
-    result_out: *mut *mut u16,
+    result_out: *mut *mut u8,
     result_len: *mut usize,
 ) -> ChaqueauResult {
     let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
@@ -2077,7 +2075,7 @@ pub extern "C" fn chaqueau_possible_moves(
     }
 
     unsafe {
-        string_to_utf16_pointer(&result, result_out, result_len);
+        string_to_utf8_pointer(result, result_out, result_len);
         *n_moves_out = n_moves;
     }
 
@@ -2088,7 +2086,7 @@ pub extern "C" fn chaqueau_possible_moves(
 pub extern "C" fn chaqueau_game_state(
     fen: *const u16,
     fen_len: usize,
-    result_out: *mut *mut u16,
+    result_out: *mut *mut u8,
     result_len: *mut usize,
 ) -> ChaqueauResult {
     let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
@@ -2108,7 +2106,7 @@ pub extern "C" fn chaqueau_game_state(
     };
 
     unsafe {
-        string_to_utf16_pointer(result, result_out, result_len);
+        string_to_utf8_pointer(result.to_string(), result_out, result_len);
     }
 
     ChaqueauResult::OK
@@ -2152,7 +2150,7 @@ pub extern "C" fn chaqueau_normalize_ply(
     fen_len: usize,
     ply: *const u16,
     ply_len: usize,
-    ply_result: *mut *mut u16,
+    ply_result: *mut *mut u8,
     ply_result_len: *mut usize,
 ) -> ChaqueauResult {
     let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
@@ -2170,7 +2168,7 @@ pub extern "C" fn chaqueau_normalize_ply(
     let normalized_ply = StatePly::new(&state, ply).to_string();
 
     unsafe {
-        string_to_utf16_pointer(&normalized_ply, ply_result, ply_result_len);
+        string_to_utf8_pointer(normalized_ply, ply_result, ply_result_len);
     }
 
     ChaqueauResult::OK
@@ -2182,7 +2180,7 @@ pub extern "C" fn chaqueau_symbol_ply(
     fen_len: usize,
     ply: *const u16,
     ply_len: usize,
-    ply_result: *mut *mut u16,
+    ply_result: *mut *mut u8,
     ply_result_len: *mut usize,
 ) -> ChaqueauResult {
     let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
@@ -2200,7 +2198,7 @@ pub extern "C" fn chaqueau_symbol_ply(
     let normalized_ply = SymbolPly::new(&state, ply).to_string();
 
     unsafe {
-        string_to_utf16_pointer(&normalized_ply, ply_result, ply_result_len);
+        string_to_utf8_pointer(normalized_ply, ply_result, ply_result_len);
     }
 
     ChaqueauResult::OK

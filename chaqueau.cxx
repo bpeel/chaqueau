@@ -317,35 +317,53 @@ FunctionTranslation FunctionData::* getTranslationMember(const OUString& sLocale
     else
         return &FunctionData::english;
 }
+
+OUString copyUtf8ToString(const uint8_t* utf8, uintptr_t utf8Len)
+{
+    rtl_uString* rtlString = nullptr;
+
+    rtl_convertStringToUString(
+        &rtlString, reinterpret_cast<const char*>(utf8), utf8Len, RTL_TEXTENCODING_UTF8,
+        RTL_TEXTTOUNICODE_FLAGS_UNDEFINED_ERROR | RTL_TEXTTOUNICODE_FLAGS_MBUNDEFINED_ERROR
+            | RTL_TEXTTOUNICODE_FLAGS_INVALID_ERROR);
+
+    OUString sResult(rtlString);
+    rtl_uString_release(rtlString);
+
+    return sResult;
+}
+
+OUString utf8ToString(uint8_t* utf8, uintptr_t utf8Len)
+{
+    OUString sResult = copyUtf8ToString(utf8, utf8Len);
+
+    chaqueau_free_string(utf8, utf8Len);
+
+    return sResult;
+}
 }
 
 void SAL_CALL ChaqueauAddIn::initialize(css::uno::Sequence<css::uno::Any> const& args) {}
 
 OUString SAL_CALL ChaqueauAddIn::gameStart()
 {
-    sal_uInt16* pResult;
+    uint8_t* pResult;
     uintptr_t nResultLen;
 
     chaqueau_game_start(&pResult, &nResultLen);
-    OUString sResult = OUString(pResult, nResultLen);
-    chaqueau_free_string(pResult, nResultLen);
-
-    return sResult;
+    return utf8ToString(pResult, nResultLen);
 }
 
 OUString SAL_CALL ChaqueauAddIn::applyPly(const OUString& sFen, const OUString& sPly)
 {
-    OUString sResult;
-    sal_uInt16* pResult;
+    uint8_t* pResult;
     uintptr_t nResultLen;
 
     switch (chaqueau_apply_ply(sFen.getStr(), sFen.getLength(), sPly.getStr(), sPly.getLength(),
                                &pResult, &nResultLen))
     {
         case ChaqueauResult::OK:
-            sResult = OUString(pResult, nResultLen);
-            chaqueau_free_string(pResult, nResultLen);
-            break;
+            return utf8ToString(pResult, nResultLen);
         case ChaqueauResult::INVALID_FEN:
             throw css::lang::IllegalArgumentException(OUString("Invalid FEN"),
                                                       static_cast<XWeak*>(this), 1);
@@ -354,7 +372,7 @@ OUString SAL_CALL ChaqueauAddIn::applyPly(const OUString& sFen, const OUString& 
                                                       static_cast<XWeak*>(this), 2);
     }
 
-    return sResult;
+    return OUString();
 }
 
 css::uno::Sequence<css::uno::Sequence<OUString>>
@@ -392,7 +410,7 @@ css::uno::Sequence<css::uno::Sequence<OUString>>
 
 OUString SAL_CALL ChaqueauAddIn::gameState(const OUString& sFen)
 {
-    sal_uInt16* pResult;
+    uint8_t* pResult;
     uintptr_t nResultLen;
 
     if (chaqueau_game_state(sFen.getStr(), sFen.getLength(), &pResult, &nResultLen)
@@ -402,17 +420,14 @@ OUString SAL_CALL ChaqueauAddIn::gameState(const OUString& sFen)
                                                   static_cast<XWeak*>(this), 1);
     }
 
-    OUString sResult = OUString(pResult, nResultLen);
-    chaqueau_free_string(pResult, nResultLen);
-
-    return sResult;
+    return utf8ToString(pResult, nResultLen);
 }
 
 css::uno::Sequence<css::uno::Sequence<OUString>>
     SAL_CALL ChaqueauAddIn::possibleMoves(const OUString& sFen)
 {
     size_t nMoves;
-    sal_uInt16* pResult;
+    uint8_t* pResult;
     uintptr_t nResultLen;
 
     if (chaqueau_possible_moves(sFen.getStr(), sFen.getLength(), &nMoves, &pResult, &nResultLen)
@@ -422,7 +437,7 @@ css::uno::Sequence<css::uno::Sequence<OUString>>
                                                   static_cast<XWeak*>(this), 1);
     }
 
-    std::u16string_view sResult(reinterpret_cast<char16_t*>(pResult), nResultLen);
+    std::u8string_view sResult(reinterpret_cast<char8_t*>(pResult), nResultLen);
     css::uno::Sequence<OUString> aVector(nMoves);
 
     for (int nPos = 0, i = 0; i < nMoves; ++i)
@@ -431,12 +446,12 @@ css::uno::Sequence<css::uno::Sequence<OUString>>
 
         if (end == std::u16string_view::npos)
         {
-            aVector[i] = OUString(pResult + nPos, nResultLen - nPos);
+            aVector[i] = copyUtf8ToString(pResult + nPos, nResultLen - nPos);
             break;
         }
         else
         {
-            aVector[i] = OUString(pResult + nPos, end - nPos);
+            aVector[i] = copyUtf8ToString(pResult + nPos, end - nPos);
         }
 
         nPos = end + 1;
@@ -451,17 +466,14 @@ css::uno::Sequence<css::uno::Sequence<OUString>>
 
 OUString SAL_CALL ChaqueauAddIn::normalizePly(const OUString& sFen, const OUString& sPly)
 {
-    OUString sResult;
-    sal_uInt16* pResult;
+    uint8_t* pResult;
     uintptr_t nResultLen;
 
     switch (chaqueau_normalize_ply(sFen.getStr(), sFen.getLength(), sPly.getStr(), sPly.getLength(),
                                    &pResult, &nResultLen))
     {
         case ChaqueauResult::OK:
-            sResult = OUString(pResult, nResultLen);
-            chaqueau_free_string(pResult, nResultLen);
-            break;
+            return utf8ToString(pResult, nResultLen);
         case ChaqueauResult::INVALID_FEN:
             throw css::lang::IllegalArgumentException(OUString("Invalid FEN"),
                                                       static_cast<XWeak*>(this), 1);
@@ -470,22 +482,19 @@ OUString SAL_CALL ChaqueauAddIn::normalizePly(const OUString& sFen, const OUStri
                                                       static_cast<XWeak*>(this), 2);
     }
 
-    return sResult;
+    return OUString();
 }
 
 OUString SAL_CALL ChaqueauAddIn::symbolPly(const OUString& sFen, const OUString& sPly)
 {
-    OUString sResult;
-    sal_uInt16* pResult;
+    uint8_t* pResult;
     uintptr_t nResultLen;
 
     switch (chaqueau_symbol_ply(sFen.getStr(), sFen.getLength(), sPly.getStr(), sPly.getLength(),
                                 &pResult, &nResultLen))
     {
         case ChaqueauResult::OK:
-            sResult = OUString(pResult, nResultLen);
-            chaqueau_free_string(pResult, nResultLen);
-            break;
+            return utf8ToString(pResult, nResultLen);
         case ChaqueauResult::INVALID_FEN:
             throw css::lang::IllegalArgumentException(OUString("Invalid FEN"),
                                                       static_cast<XWeak*>(this), 1);
@@ -494,7 +503,7 @@ OUString SAL_CALL ChaqueauAddIn::symbolPly(const OUString& sFen, const OUString&
                                                       static_cast<XWeak*>(this), 2);
     }
 
-    return sResult;
+    return OUString();
 }
 
 sal_Int32 SAL_CALL ChaqueauAddIn::inCheck(const rtl::OUString& sFen)
