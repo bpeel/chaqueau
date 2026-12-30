@@ -1954,6 +1954,14 @@ pub enum ChaqueauResult {
     INVALID_FEN,
 }
 
+unsafe fn game_state_from_utf16_pointer(s: *const u16, len: usize) -> Result<GameState, FenError> {
+    let fen_slice = unsafe { std::slice::from_raw_parts(s, len) };
+    GameState::from_fen_iter(
+        char::decode_utf16(fen_slice.iter().cloned())
+            .map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER)),
+    )
+}
+
 unsafe fn string_from_utf16_pointer(s: *const u16, len: usize) -> String {
     String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(s, len) })
 }
@@ -1993,12 +2001,13 @@ pub extern "C" fn chaqueau_apply_ply(
     fen_result: *mut *mut u16,
     fen_result_len: *mut usize,
 ) -> ChaqueauResult {
-    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
-    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
 
-    let Ok(mut state) = GameState::from_fen(&fen) else {
+    let Ok(mut state) = result else {
         return ChaqueauResult::INVALID_FEN;
     };
+
+    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
 
     let Ok(ply) = Ply::from_algebraic(&state, &ply) else {
         return ChaqueauResult::INVALID_PLY;
@@ -2021,9 +2030,9 @@ pub extern "C" fn chaqueau_possible_moves(
     result_out: *mut *mut u16,
     result_len: *mut usize,
 ) -> ChaqueauResult {
-    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
 
-    let Ok(state) = GameState::from_fen(&fen) else {
+    let Ok(state) = result else {
         return ChaqueauResult::INVALID_FEN;
     };
 
@@ -2055,9 +2064,9 @@ pub extern "C" fn chaqueau_game_state(
     result_out: *mut *mut u16,
     result_len: *mut usize,
 ) -> ChaqueauResult {
-    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
 
-    let Ok(state) = GameState::from_fen(&fen) else {
+    let Ok(state) = result else {
         return ChaqueauResult::INVALID_FEN;
     };
 
@@ -2086,9 +2095,9 @@ pub extern "C" fn chaqueau_display_board(
     pov_len: usize,
     mut result_out: *mut u16,
 ) -> ChaqueauResult {
-    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
 
-    let Ok(state) = GameState::from_fen(&fen) else {
+    let Ok(state) = result else {
         return ChaqueauResult::INVALID_FEN;
     };
 
@@ -2119,12 +2128,13 @@ pub extern "C" fn chaqueau_normalize_ply(
     ply_result: *mut *mut u16,
     ply_result_len: *mut usize,
 ) -> ChaqueauResult {
-    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
-    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
 
-    let Ok(state) = GameState::from_fen(&fen) else {
+    let Ok(state) = result else {
         return ChaqueauResult::INVALID_FEN;
     };
+
+    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
 
     let Ok(ply) = Ply::from_algebraic(&state, &ply) else {
         return ChaqueauResult::INVALID_PLY;
@@ -2148,12 +2158,13 @@ pub extern "C" fn chaqueau_symbol_ply(
     ply_result: *mut *mut u16,
     ply_result_len: *mut usize,
 ) -> ChaqueauResult {
-    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
-    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
 
-    let Ok(state) = GameState::from_fen(&fen) else {
+    let Ok(state) = result else {
         return ChaqueauResult::INVALID_FEN;
     };
+
+    let ply = unsafe { string_from_utf16_pointer(ply, ply_len) };
 
     let Ok(ply) = Ply::from_algebraic(&state, &ply) else {
         return ChaqueauResult::INVALID_PLY;
@@ -2174,9 +2185,9 @@ pub extern "C" fn chaqueau_in_check(
     fen_len: usize,
     result_out: *mut bool,
 ) -> ChaqueauResult {
-    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
 
-    let Ok(state) = GameState::from_fen(&fen) else {
+    let Ok(state) = result else {
         return ChaqueauResult::INVALID_FEN;
     };
 
@@ -2195,9 +2206,9 @@ pub extern "C" fn chaqueau_next_player(
     fen_len: usize,
     result_out: *mut u8,
 ) -> ChaqueauResult {
-    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
 
-    let Ok(state) = GameState::from_fen(&fen) else {
+    let Ok(state) = result else {
         return ChaqueauResult::INVALID_FEN;
     };
 
@@ -2217,9 +2228,9 @@ pub extern "C" fn chaqueau_move_num(
     fen_len: usize,
     result_out: *mut u16,
 ) -> ChaqueauResult {
-    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
 
-    let Ok(state) = GameState::from_fen(&fen) else {
+    let Ok(state) = result else {
         return ChaqueauResult::INVALID_FEN;
     };
 
@@ -2236,9 +2247,9 @@ pub extern "C" fn chaqueau_half_moves(
     fen_len: usize,
     result_out: *mut u16,
 ) -> ChaqueauResult {
-    let fen = unsafe { string_from_utf16_pointer(fen, fen_len) };
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
 
-    let Ok(state) = GameState::from_fen(&fen) else {
+    let Ok(state) = result else {
         return ChaqueauResult::INVALID_FEN;
     };
 
