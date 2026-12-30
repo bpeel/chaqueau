@@ -1548,7 +1548,10 @@ impl Ply {
         found_ply.ok_or(AlgebraicError::InvalidMove)
     }
 
-    fn from_positional_algebraic(state: &GameState, notation: &str) -> Result<Ply, AlgebraicError> {
+    fn from_positional_algebraic<I>(state: &GameState, notation: I) -> Result<Ply, AlgebraicError>
+    where
+        I: IntoIterator<Item = char>,
+    {
         enum ParseState {
             MaybePiece,
             MaybeVariantSelector,
@@ -1564,7 +1567,7 @@ impl Ply {
             Done,
         }
 
-        let mut iter = notation.chars().chain(std::iter::once(' ')).peekable();
+        let mut iter = notation.into_iter().chain(std::iter::once(' ')).peekable();
 
         let mut parse_state = ParseState::MaybePiece;
 
@@ -1686,22 +1689,36 @@ impl Ply {
         Ply::from_algebraic_data(state, piece, source_file, source_rank, dest, promotion)
     }
 
-    pub fn from_algebraic(state: &GameState, notation: &str) -> Result<Ply, AlgebraicError> {
-        if notation == "O-O" {
-            if state.can_castle_king_side(state.next_player) {
-                Ok(Ply::KingSideCastle)
-            } else {
-                Err(AlgebraicError::InvalidMove)
+    pub fn from_algebraic_iter<I>(state: &GameState, notation: I) -> Result<Ply, AlgebraicError>
+    where
+        I: IntoIterator<Item = char>,
+    {
+        let mut chars = notation.into_iter().peekable();
+
+        if chars.peek() == Some(&'O') {
+            chars.next();
+
+            let mut count = 0;
+
+            while let Some(ch) = chars.next() {
+                if ch != '-' || chars.next() != Some('O') {
+                    return Err(AlgebraicError::InvalidMove);
+                }
+                count += 1;
             }
-        } else if notation == "O-O-O" {
-            if state.can_castle_queen_side(state.next_player) {
-                Ok(Ply::QueenSideCastle)
-            } else {
-                Err(AlgebraicError::InvalidMove)
+
+            match count {
+                1 if state.can_castle_king_side(state.next_player) => Ok(Ply::KingSideCastle),
+                2 if state.can_castle_queen_side(state.next_player) => Ok(Ply::QueenSideCastle),
+                _ => Err(AlgebraicError::InvalidMove),
             }
         } else {
-            Ply::from_positional_algebraic(state, notation)
+            Ply::from_positional_algebraic(state, chars)
         }
+    }
+
+    pub fn from_algebraic(state: &GameState, notation: &str) -> Result<Ply, AlgebraicError> {
+        Ply::from_algebraic_iter(state, notation.chars())
     }
 }
 
@@ -3976,6 +3993,20 @@ mod test {
             GameState::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1").unwrap();
         algebraic_roundtrip(&state, "O-O", "O-O");
         algebraic_roundtrip(&state, "O-O-O", "O-O-O");
+        assert_eq!(
+            Ply::from_algebraic(&state, "O").unwrap_err().to_string(),
+            "invalid move"
+        );
+        assert_eq!(
+            Ply::from_algebraic(&state, "O-").unwrap_err().to_string(),
+            "invalid move"
+        );
+        assert_eq!(
+            Ply::from_algebraic(&state, "O-O-O-O")
+                .unwrap_err()
+                .to_string(),
+            "invalid move"
+        );
 
         let state = GameState::default();
         assert_eq!(
