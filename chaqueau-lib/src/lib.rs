@@ -75,6 +75,17 @@ impl Piece {
             _ => None,
         }
     }
+
+    pub fn value(self) -> u16 {
+        match self {
+            Piece::Pawn => 1,
+            Piece::Knight => 3,
+            Piece::Bishop => 3,
+            Piece::Rook => 5,
+            Piece::Queen => 9,
+            Piece::King => 0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -867,6 +878,21 @@ impl GameState {
         }
 
         result
+    }
+
+    pub fn evaluation(&self, player: Player) -> u16 {
+        self.board
+            .iter()
+            .map(|square| {
+                if let Some(player_piece) = square
+                    && player_piece.player == player
+                {
+                    player_piece.piece.value()
+                } else {
+                    0
+                }
+            })
+            .sum()
     }
 }
 
@@ -2280,6 +2306,35 @@ pub extern "C" fn chaqueau_half_moves(
 
     unsafe {
         *result_out = state.half_moves;
+    }
+
+    ChaqueauResult::OK
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn chaqueau_piece_score(
+    fen: *const u16,
+    fen_len: usize,
+    player: *const u16,
+    player_len: usize,
+    result_out: *mut u16,
+) -> ChaqueauResult {
+    let result = unsafe { game_state_from_utf16_pointer(fen, fen_len) };
+
+    let Ok(state) = result else {
+        return ChaqueauResult::INVALID_FEN;
+    };
+
+    let player = unsafe { std::slice::from_raw_parts(player, player_len) };
+
+    let player = if player == [b'b' as u16] {
+        Player::Black
+    } else {
+        Player::White
+    };
+
+    unsafe {
+        *result_out = state.evaluation(player);
     }
 
     ChaqueauResult::OK
@@ -4094,5 +4149,40 @@ mod test {
              8♜♞♝♚♛♝♞♜ \
               hgfedcba"
         );
+    }
+
+    #[test]
+    fn test_evaluation() {
+        assert_eq!(
+            GameState::from_fen("Pq6/8/8/8/8/8/8/8 b - - 0 1")
+                .unwrap()
+                .evaluation(Player::White),
+            1
+        );
+        assert_eq!(
+            GameState::from_fen("nP6/8/8/8/8/8/8/8 b - - 0 1")
+                .unwrap()
+                .evaluation(Player::Black),
+            3
+        );
+        assert_eq!(
+            GameState::from_fen("bPk5/8/8/8/8/8/8/8 b - - 0 1")
+                .unwrap()
+                .evaluation(Player::Black),
+            3
+        );
+        assert_eq!(
+            GameState::from_fen("rPk5/8/8/8/8/8/8/8 b - - 0 1")
+                .unwrap()
+                .evaluation(Player::Black),
+            5
+        );
+        assert_eq!(
+            GameState::from_fen("qPk5/8/8/8/8/8/8/8 b - - 0 1")
+                .unwrap()
+                .evaluation(Player::Black),
+            9
+        );
+        assert_eq!(GameState::default().evaluation(Player::Black), 39);
     }
 }

@@ -82,6 +82,10 @@ Returns the number of the move that is currently being played.
 
 Returns the number of half moves that have been played since the last time a piece was taken or a pawn was moved. This can be used to check for the fifty-move rule.
 
+### PIECESCORE(fen, player)
+
+Returns the sum of the piece values for the given player. Uses the standard values of 1 for a pawn, 3 for knights and bishops, 5 for a rook and 9 for a queen.
+
 ## Translation
 
 If the user interface of your LibreOffice is configured to display in French or Esperanto the names of the functions will be translated as follows:
@@ -99,3 +103,4 @@ If the user interface of your LibreOffice is configured to display in French or 
 |NEXTPLAYER|SEKVALUDANTO|PROCHAINJOUEUR|
 |MOVENUM|MOVNUMERO|N.COUP|
 |HALFMOVES|DUONMOVOJ|DEMICOUPS|
+|PIECESCORE|PECVALORO|VALEURPIECES|

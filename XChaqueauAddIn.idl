@@ -29,6 +29,7 @@ interface XChaqueauAddIn  : com::sun::star::uno::XInterface
         string nextPlayer([in] string fen);
         long moveNum([in] string fen);
         long halfMoves([in] string fen);
+        long pieceScore([in] string fen, [in] string player);
 };
 
 service ChaqueauAddIn : XChaqueauAddIn;

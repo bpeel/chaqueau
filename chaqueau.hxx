@@ -63,6 +63,7 @@ public:
     rtl::OUString SAL_CALL nextPlayer(const rtl::OUString& sFen) override;
     sal_Int32 SAL_CALL moveNum(const rtl::OUString& sFen) override;
     sal_Int32 SAL_CALL halfMoves(const rtl::OUString& sFen) override;
+    sal_Int32 SAL_CALL pieceScore(const rtl::OUString& sFen, const rtl::OUString& sPlayer) override;
 
     // XServiceName
     rtl::OUString SAL_CALL getServiceName() override;

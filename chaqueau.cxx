@@ -44,7 +44,7 @@ struct FunctionData
     FunctionTranslation english, esperanto, french;
 };
 
-const std::array<FunctionData, 11> aFunctionData = { {
+const std::array<FunctionData, 12> aFunctionData = { {
     {
         "gameStart",
         {
@@ -306,6 +306,30 @@ const std::array<FunctionData, 11> aFunctionData = { {
             u"L’état du jeu en format FEN",
         },
     },
+    {
+        "pieceScore",
+        {
+            u"PIECESCORE",
+            u"Returns the sum of the piece values for the given player.",
+            u"fen|player",
+            u"The state of the board in FEN notation|"
+            "Either \"w\" or \"b\" to specify the player",
+        },
+        {
+            u"PECVALORO",
+            u"Liveras la sumon de la valoroj de la pecoj por la donita ludanto.",
+            u"fen|ludanto",
+            u"La stato de la ludo en formato FEN|"
+            "Aŭ \"w\" aŭ \"b\" por elekti la ludanton",
+        },
+        {
+            u"VALEURPIECES",
+            u"Renvoie la somme des valeurs des pièces pour le joueur donnée.",
+            u"fen|joueur",
+            u"L’état du jeu en format FEN|"
+            "Soit \"w\" soit \"b\" pour choisir le joueur",
+        },
+    },
 } };
 
 FunctionTranslation FunctionData::* getTranslationMember(const OUString& sLocale)
@@ -557,6 +581,22 @@ sal_Int32 SAL_CALL ChaqueauAddIn::halfMoves(const rtl::OUString& sFen)
 
     return nResult;
 }
+
+sal_Int32 SAL_CALL ChaqueauAddIn::pieceScore(const OUString& sFen, const OUString& sPlayer)
+{
+    uint16_t nScore;
+
+    if (chaqueau_piece_score(sFen.getStr(), sFen.getLength(), sPlayer.getStr(), sPlayer.getLength(),
+                             &nScore)
+        != ChaqueauResult::OK)
+    {
+        throw css::lang::IllegalArgumentException(OUString("Invalid FEN"),
+                                                  static_cast<XWeak*>(this), 1);
+    }
+
+    return nScore;
+}
+
 OUString SAL_CALL ChaqueauAddIn::getServiceName()
 {
     return OUString(reinterpret_cast<const sal_Unicode*>(CHAQUEAU_SERVICE_NAME));
